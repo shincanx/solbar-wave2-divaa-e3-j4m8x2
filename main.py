@@ -86,18 +86,19 @@ def on_batch(state, batch):
         return []
 
     scored = []
-    for symbol in UNIVERSE:
+    for index, symbol in enumerate(UNIVERSE):
         now = _history[symbol].get(seq)
         then = _history[symbol].get(seq - LOOKBACK)
         if now is None or then is None or then <= 0:
             continue
         score = now / then - 1.0
         if score > 0:
-            scored.append((score, symbol))
-    # Highest score first; universe order is the deterministic tie-break
-    # because the sort below is stable and symbols were appended in order.
-    scored.sort(key=lambda item: item[0], reverse=True)
-    leaders = [symbol for _, symbol in scored[:TOP_N]]
+            scored.append((score, index, symbol))
+    # Highest score first; on an exact tie the earlier universe slot wins,
+    # spelled out in the key so the two grading runs can never diverge
+    # through sort-stability assumptions alone.
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    leaders = [symbol for _, _, symbol in scored[:TOP_N]]
     leader_set = set(leaders)
 
     equity = state.equity
